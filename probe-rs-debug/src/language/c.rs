@@ -382,3 +382,36 @@ impl From<Result<SignedInt, DebugError>> for VariableValue {
         )
     }
 }
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use probe_rs::test::MockMemory;
+
+    #[test]
+    fn reads_cpp_bool() {
+        let mut memory = MockMemory::new();
+        memory.add_range(0x2000_0000, vec![0, 0, 0, 0, 1, 0, 0, 0]);
+
+        let mut variable = Variable::new(None);
+        variable.type_name = VariableType::Base("bool".to_string());
+        variable.byte_size = Some(1);
+        variable.memory_location = VariableLocation::Address(0x2000_0000);
+
+        let cache = VariableCache::new_static_cache();
+        assert_eq!(
+            C.read_variable_value(&variable, &mut memory, &cache),
+            VariableValue::Valid("0".to_string())
+        );
+
+        variable.memory_location = VariableLocation::Address(0x2000_0004);
+        assert_eq!(
+            C.read_variable_value(&variable, &mut memory, &cache),
+            VariableValue::Valid("1".to_string())
+        );
+        assert!(
+            C.update_variable(&variable, &mut memory, "not_a_num")
+                .is_err()
+        );
+    }
+}
